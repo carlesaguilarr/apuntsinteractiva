@@ -1698,6 +1698,7 @@ button {
 .search-results {
   max-height: 56vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0.5rem;
 }
 
@@ -2450,6 +2451,7 @@ button {
 .lightbox-stage {
   flex: 1;
   overflow: auto;
+  overscroll-behavior: contain;
   display: flex;
   align-items: center;
   justify-content: center;

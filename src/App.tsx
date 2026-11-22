@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
@@ -10,12 +10,17 @@ import { HomePage } from './pages/HomePage'
 import { NoteReaderPage } from './pages/NoteReaderPage'
 import { SubjectDetailPage } from './pages/SubjectDetailPage'
 import { TicketsPage } from './pages/TicketsPage'
+import {
+  cancelSmoothWheelScroll,
+  installSmoothWheelScroll,
+} from './utils/smoothWheelScroll'
 
 if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
   window.history.scrollRestoration = 'manual'
 }
 
 function forceScrollToTop() {
+  cancelSmoothWheelScroll()
   window.scrollTo(0, 0)
   document.documentElement.scrollTop = 0
   document.body.scrollTop = 0
@@ -47,6 +52,8 @@ function ScrollToTop() {
 }
 
 export function App() {
+  useEffect(() => installSmoothWheelScroll(), [])
+
   return (
     <ThemeProvider>
       <VaultProvider>

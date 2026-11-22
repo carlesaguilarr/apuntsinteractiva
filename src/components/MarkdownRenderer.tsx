@@ -35,6 +35,7 @@ import {
 import type { MarkdownHeading } from '../types/vault'
 import { slugify } from '../services/vaultService'
 import { remarkObsidianHighlight } from '../utils/remarkObsidianHighlight'
+import { cancelSmoothWheelScroll } from '../utils/smoothWheelScroll'
 import { MediaLightbox, type LightboxMedia } from './MediaLightbox'
 import { MermaidDiagram } from './MermaidDiagram'
 
@@ -363,6 +364,7 @@ export function MarkdownRenderer({
       }
       const el = document.getElementById(sectionId)
       if (el) {
+        cancelSmoothWheelScroll()
         el.scrollIntoView({ behavior: 'smooth', block: 'start' })
       }
     },

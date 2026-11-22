@@ -17,6 +17,7 @@ import { useVault } from '../context/vaultStore'
 import { indexSingleRawNote } from '../services/searchIndexService'
 import { fetchNoteContent, slugify } from '../services/vaultService'
 import type { LoadedNote } from '../types/vault'
+import { cancelSmoothWheelScroll } from '../utils/smoothWheelScroll'
 
 const MarkdownRenderer = lazy(() =>
   import('../components/MarkdownRenderer').then((mod) => ({
@@ -151,6 +152,7 @@ export function NoteReaderPage() {
 
       if (!targetEl) return
 
+      cancelSmoothWheelScroll()
       targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
       setActiveHeadingState({ path: noteItem.path, id: resolvedId })
 
