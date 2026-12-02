@@ -15,7 +15,7 @@ import {
 import { FolderTree } from '../components/FolderTree'
 import { useVault } from '../context/vaultStore'
 import { indexSingleRawNote } from '../services/searchIndexService'
-import { fetchNoteContent, slugify } from '../services/vaultService'
+import { fetchNoteContent, isSurvivalGuideSubject, slugify } from '../services/vaultService'
 import type { LoadedNote } from '../types/vault'
 import { cancelSmoothWheelScroll } from '../utils/smoothWheelScroll'
 
@@ -353,10 +353,19 @@ export function NoteReaderPage() {
               <span className="subject-index-toggle-label">
                 <List size={15} color="var(--accent-primary)" />
                 <span>
-                  Índex de l’assignatura · <strong>{subject.name}</strong>
+                  {isSurvivalGuideSubject(subject) ? 'Índex de guies' : 'Índex de l’assignatura'} ·{' '}
+                  <strong>{subject.name}</strong>
                 </span>
                 <span className="subject-index-count">
-                  ({subject.totalNotes} {subject.totalNotes === 1 ? 'document' : 'documents'})
+                  ({subject.totalNotes}{' '}
+                  {isSurvivalGuideSubject(subject)
+                    ? subject.totalNotes === 1
+                      ? 'guia'
+                      : 'guies'
+                    : subject.totalNotes === 1
+                      ? 'document'
+                      : 'documents'}
+                  )
                 </span>
               </span>
               <span className="subject-index-chevron">
@@ -408,6 +417,9 @@ export function NoteReaderPage() {
                       {loadedNote.wordCount} paraules
                     </span>
                   </>
+                )}
+                {isSurvivalGuideSubject(subject) && (
+                  <span className="badge badge-guide">Guia de supervivència</span>
                 )}
                 {noteItem.isDraft && <span className="badge badge-draft">Document en preparació</span>}
                 {noteItem.extension === 'pdf' && <span className="badge badge-pdf">Document PDF</span>}

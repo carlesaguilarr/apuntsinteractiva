@@ -9,7 +9,12 @@ import {
   FolderOpen,
 } from 'lucide-react'
 import { useVault } from '../context/vaultStore'
-import { formatCourseSemesterLabel, formatTagLabel } from '../services/vaultService'
+import {
+  formatCourseSemesterLabel,
+  formatTagLabel,
+  isSurvivalGuideSubject,
+  isSurvivalGuideTag,
+} from '../services/vaultService'
 import type { VaultFolderNode, VaultNoteItem } from '../types/vault'
 
 type StatusFilter = 'tots' | 'publicats' | 'esborranys'
@@ -138,6 +143,8 @@ export function SubjectDetailPage() {
     )
   }
 
+  const isGuide = isSurvivalGuideSubject(subject)
+
   return (
     <div className="container">
       <nav className="breadcrumbs" aria-label="Fil d’Ariadna">
@@ -159,8 +166,9 @@ export function SubjectDetailPage() {
       >
         <div>
           <div className="hero-kicker" style={{ marginBottom: '0.75rem' }}>
-            Dossier {subject.romanNumeral} · {subject.totalNotes}{' '}
-            {subject.totalNotes === 1 ? 'document' : 'documents'}
+            {isGuide
+              ? `Guia de supervivència · ${subject.totalNotes} ${subject.totalNotes === 1 ? 'guia' : 'guies'}`
+              : `Dossier ${subject.romanNumeral} · ${subject.totalNotes} ${subject.totalNotes === 1 ? 'document' : 'documents'}`}
           </div>
           <h1
             className="section-title"
@@ -168,6 +176,9 @@ export function SubjectDetailPage() {
           >
             {subject.name}
           </h1>
+          {subject.meta?.descripcio && (
+            <p className="subject-detail-description">{subject.meta.descripcio}</p>
+          )}
           {(formatCourseSemesterLabel(subject.meta) || (subject.meta?.tags.length ?? 0) > 0) && (
             <div className="subject-meta-tags" style={{ marginTop: '0.9rem', marginBottom: 0 }}>
               {formatCourseSemesterLabel(subject.meta) && (
@@ -175,14 +186,18 @@ export function SubjectDetailPage() {
                   {formatCourseSemesterLabel(subject.meta)}
                 </span>
               )}
-              {(subject.meta?.tags ?? []).map((tag) => (
-                <span
-                  key={tag}
-                  className={`subject-meta-tag ${tag.toLowerCase().includes('optativ') ? 'tag-optativa' : ''}`}
-                >
-                  {formatTagLabel(tag)}
-                </span>
-              ))}
+              {(subject.meta?.tags ?? []).map((tag) => {
+                const tagClass = isSurvivalGuideTag(tag)
+                  ? 'tag-guia'
+                  : tag.toLowerCase().includes('optativ')
+                    ? 'tag-optativa'
+                    : ''
+                return (
+                  <span key={tag} className={`subject-meta-tag ${tagClass}`}>
+                    {formatTagLabel(tag)}
+                  </span>
+                )
+              })}
             </div>
           )}
         </div>
@@ -192,7 +207,7 @@ export function SubjectDetailPage() {
           className="btn-primary"
         >
           <FilePlus2 size={16} />
-          Afegir apunts a aquesta assignatura
+          {isGuide ? 'Proposar una nova guia' : 'Afegir apunts a aquesta assignatura'}
         </Link>
       </header>
 

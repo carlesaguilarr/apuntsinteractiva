@@ -10,6 +10,8 @@ import { Link } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
+import rehypeRaw from 'rehype-raw'
+import rehypeSanitize from 'rehype-sanitize'
 import rehypeKatex from 'rehype-katex'
 import rehypeHighlight from 'rehype-highlight'
 import 'katex/dist/katex.min.css'
@@ -35,6 +37,7 @@ import {
 import type { MarkdownHeading } from '../types/vault'
 import { slugify } from '../services/vaultService'
 import { remarkObsidianHighlight } from '../utils/remarkObsidianHighlight'
+import { rehypeSanitizeStyle, SAFE_HTML_SCHEMA } from '../utils/rehypeSafeHtml'
 import { cancelSmoothWheelScroll } from '../utils/smoothWheelScroll'
 import { MediaLightbox, type LightboxMedia } from './MediaLightbox'
 import { MermaidDiagram } from './MermaidDiagram'
@@ -277,13 +280,19 @@ function parseImageMeta(rawSrc: string, rawAlt: string): {
 function MarkdownImage({
   src = '',
   alt = '',
+  className,
+  style: customStyle,
   onZoom,
 }: {
   src?: string
   alt?: string
+  className?: string
+  style?: CSSProperties
   onZoom: (media: LightboxMedia) => void
 }) {
   const { cleanSrc, cleanAlt, style } = parseImageMeta(src, alt)
+  const mergedStyle = style || customStyle ? { ...style, ...customStyle } : undefined
+  const mergedClassName = className ? `md-zoomable-img ${className}` : 'md-zoomable-img'
 
   return (
     <span className="md-image-wrap">
@@ -297,8 +306,8 @@ function MarkdownImage({
           src={cleanSrc}
           alt={cleanAlt}
           loading="lazy"
-          style={style}
-          className="md-zoomable-img"
+          style={mergedStyle}
+          className={mergedClassName}
         />
         <span className="md-image-zoom-hint" aria-hidden="true">
           <ZoomIn size={13} />
@@ -312,14 +321,19 @@ function MarkdownImage({
 function ProseHeading({
   level,
   id,
+  className,
+  style,
   children,
   onJumpToSection,
 }: {
   level: 1 | 2 | 3
   id: string
+  className?: string
+  style?: CSSProperties
   children: ReactNode
   onJumpToSection: (sectionId: string) => void
 }) {
+  const mergedClassName = className ? `prose-heading ${className}` : 'prose-heading'
   const content = (
     <>
       <span>{children}</span>
@@ -335,13 +349,16 @@ function ProseHeading({
     </>
   )
 
-  if (level === 1) return <h1 id={id} className="prose-heading">{content}</h1>
-  if (level === 2) return <h2 id={id} className="prose-heading">{content}</h2>
-  return <h3 id={id} className="prose-heading">{content}</h3>
+  if (level === 1) return <h1 id={id} className={mergedClassName} style={style}>{content}</h1>
+  if (level === 2) return <h2 id={id} className={mergedClassName} style={style}>{content}</h2>
+  return <h3 id={id} className={mergedClassName} style={style}>{content}</h3>
 }
 
 const REMARK_PLUGINS = [remarkGfm, remarkMath, remarkObsidianHighlight]
 const REHYPE_PLUGINS = [
+  rehypeRaw,
+  [rehypeSanitize, SAFE_HTML_SCHEMA] as const,
+  rehypeSanitizeStyle,
   [rehypeKatex, { strict: false }] as const,
   [
     rehypeHighlight,
@@ -397,28 +414,34 @@ export function MarkdownRenderer({
           rehypePlugins={REHYPE_PLUGINS as never}
           urlTransform={(url) => url}
           components={{
-            h1: ({ children }) => (
+            h1: ({ children, className, style }) => (
               <ProseHeading
                 level={1}
                 id={resolveHeadingId(children)}
+                className={className}
+                style={style}
                 onJumpToSection={handleJumpToSection}
               >
                 {children}
               </ProseHeading>
             ),
-            h2: ({ children }) => (
+            h2: ({ children, className, style }) => (
               <ProseHeading
                 level={2}
                 id={resolveHeadingId(children)}
+                className={className}
+                style={style}
                 onJumpToSection={handleJumpToSection}
               >
                 {children}
               </ProseHeading>
             ),
-            h3: ({ children }) => (
+            h3: ({ children, className, style }) => (
               <ProseHeading
                 level={3}
                 id={resolveHeadingId(children)}
+                className={className}
+                style={style}
                 onJumpToSection={handleJumpToSection}
               >
                 {children}
@@ -427,21 +450,55 @@ export function MarkdownRenderer({
             pre: ({ children }) => (
               <CodeBlock onExpandMermaid={handleExpandMermaid}>{children}</CodeBlock>
             ),
-            img: ({ src, alt }) => (
-              <MarkdownImage src={src} alt={alt} onZoom={setLightboxMedia} />
+            img: ({ src, alt, className, style }) => (
+              <MarkdownImage
+                src={src}
+                alt={alt}
+                className={className}
+                style={style}
+                onZoom={setLightboxMedia}
+              />
             ),
-            table: ({ children }) => (
+            table: ({ children, className, style }) => (
               <div className="table-scroll-wrap">
-                <table>{children}</table>
+                <table className={className} style={style}>
+                  {children}
+                </table>
               </div>
             ),
-            a: ({ href = '', children }) => {
+            input: ({ type, checked, disabled, className, style }) => {
+              if (type === 'checkbox') {
+                if (disabled) {
+                  return (
+                    <input
+                      type="checkbox"
+                      checked={Boolean(checked)}
+                      disabled
+                      readOnly
+                      className={className}
+                      style={style}
+                    />
+                  )
+                }
+                return (
+                  <input
+                    type="checkbox"
+                    defaultChecked={Boolean(checked)}
+                    className={className}
+                    style={style}
+                  />
+                )
+              }
+              return null
+            },
+            a: ({ href = '', children, className, style }) => {
               if (href.startsWith('#obs-section/')) {
                 const sectionId = decodeURIComponent(href.replace('#obs-section/', ''))
                 return (
                   <a
                     href={`#${sectionId}`}
-                    className="wikilink-section"
+                    className={className ? `wikilink-section ${className}` : 'wikilink-section'}
+                    style={style}
                     onClick={(e) => {
                       e.preventDefault()
                       handleJumpToSection(sectionId)
@@ -452,14 +509,19 @@ export function MarkdownRenderer({
                 )
               }
               if (href.startsWith('#/apunt/')) {
-                return <Link to={href.slice(1)}>{children}</Link>
+                return (
+                  <Link to={href.slice(1)} className={className} style={style}>
+                    {children}
+                  </Link>
+                )
               }
               if (href.startsWith('#/nota-pendent/')) {
                 const noteTitle = decodeURIComponent(href.replace('#/nota-pendent/', ''))
                 return (
                   <Link
                     to={`/colaborar?tema=${encodeURIComponent(noteTitle)}`}
-                    className="wikilink-pending"
+                    className={className ? `wikilink-pending ${className}` : 'wikilink-pending'}
+                    style={style}
                     title="Aquest concepte encara no té fitxa pròpia. Fes clic per proposar-ne l’elaboració."
                   >
                     {children}
@@ -472,6 +534,8 @@ export function MarkdownRenderer({
                 return (
                   <a
                     href={href}
+                    className={className}
+                    style={style}
                     onClick={(e) => {
                       e.preventDefault()
                       handleJumpToSection(targetId)
@@ -482,12 +546,12 @@ export function MarkdownRenderer({
                 )
               }
               return (
-                <a href={href} target="_blank" rel="noreferrer">
+                <a href={href} target="_blank" rel="noreferrer" className={className} style={style}>
                   {children}
                 </a>
               )
             },
-            blockquote: ({ children }) => {
+            blockquote: ({ children, className, style }) => {
               const childArray = Children.toArray(children).filter(
                 (c) => !(typeof c === 'string' && c.trim() === ''),
               )
@@ -526,7 +590,11 @@ export function MarkdownRenderer({
                 )
               }
 
-              return <blockquote>{children}</blockquote>
+              return (
+                <blockquote className={className} style={style}>
+                  {children}
+                </blockquote>
+              )
             },
           }}
         >

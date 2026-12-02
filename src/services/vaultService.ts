@@ -188,6 +188,57 @@ function buildFolderTree(
   return root
 }
 
+const SURVIVAL_GUIDE_SECTION_LABEL = 'Guies de supervivència'
+const SURVIVAL_GUIDE_SECTION_RANK = 5
+
+const SURVIVAL_GUIDE_KEYS = new Set([
+  'guia',
+  'guies',
+  'guias',
+  'supervivencia',
+  'guia supervivencia',
+  'guies supervivencia',
+  'guias supervivencia',
+  'guia de supervivencia',
+  'guies de supervivencia',
+  'guias de supervivencia',
+])
+
+export function normalizeMetaKey(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export function isSurvivalGuideKey(value?: string): boolean {
+  if (!value?.trim()) return false
+  const normalized = normalizeMetaKey(value)
+  return SURVIVAL_GUIDE_KEYS.has(normalized) || normalized.includes('supervivencia')
+}
+
+export function isSurvivalGuideTag(tag?: string): boolean {
+  return isSurvivalGuideKey(tag)
+}
+
+export function isSurvivalGuideMeta(meta?: SubjectMetadata): boolean {
+  if (!meta) return false
+  if (isSurvivalGuideKey(meta.curs)) return true
+  return meta.tags.some((tag) => isSurvivalGuideTag(tag))
+}
+
+export function isSurvivalGuideSubject(subject?: VaultSubject | null): boolean {
+  return isSurvivalGuideMeta(subject?.meta)
+}
+
+export function normalizeTagKey(tag: string): string {
+  if (isSurvivalGuideTag(tag)) return 'guies-supervivencia'
+  return normalizeMetaKey(tag).replace(/\s+/g, '-')
+}
+
 const COURSE_LABELS: Record<string, { label: string; rank: number }> = {
   primer: { label: 'Primer curs', rank: 1 },
   '1': { label: 'Primer curs', rank: 1 },
@@ -209,6 +260,16 @@ const COURSE_LABELS: Record<string, { label: string; rank: number }> = {
   '4t': { label: 'Quart curs', rank: 4 },
   '4t curs': { label: 'Quart curs', rank: 4 },
   'quart curs': { label: 'Quart curs', rank: 4 },
+  guia: { label: SURVIVAL_GUIDE_SECTION_LABEL, rank: SURVIVAL_GUIDE_SECTION_RANK },
+  guies: { label: SURVIVAL_GUIDE_SECTION_LABEL, rank: SURVIVAL_GUIDE_SECTION_RANK },
+  guias: { label: SURVIVAL_GUIDE_SECTION_LABEL, rank: SURVIVAL_GUIDE_SECTION_RANK },
+  supervivencia: { label: SURVIVAL_GUIDE_SECTION_LABEL, rank: SURVIVAL_GUIDE_SECTION_RANK },
+  'guia supervivencia': { label: SURVIVAL_GUIDE_SECTION_LABEL, rank: SURVIVAL_GUIDE_SECTION_RANK },
+  'guies supervivencia': { label: SURVIVAL_GUIDE_SECTION_LABEL, rank: SURVIVAL_GUIDE_SECTION_RANK },
+  'guias supervivencia': { label: SURVIVAL_GUIDE_SECTION_LABEL, rank: SURVIVAL_GUIDE_SECTION_RANK },
+  'guia de supervivencia': { label: SURVIVAL_GUIDE_SECTION_LABEL, rank: SURVIVAL_GUIDE_SECTION_RANK },
+  'guies de supervivencia': { label: SURVIVAL_GUIDE_SECTION_LABEL, rank: SURVIVAL_GUIDE_SECTION_RANK },
+  'guias de supervivencia': { label: SURVIVAL_GUIDE_SECTION_LABEL, rank: SURVIVAL_GUIDE_SECTION_RANK },
 }
 
 const SEMESTER_LABELS: Record<string, { label: string; rank: number }> = {
@@ -227,14 +288,21 @@ const SEMESTER_LABELS: Record<string, { label: string; rank: number }> = {
 
 const TAG_LABELS: Record<string, string> = {
   obligatoria: 'Obligatòria',
-  obligatòria: 'Obligatòria',
   optativa: 'Optativa',
   basica: 'Formació bàsica',
-  bàsica: 'Formació bàsica',
   troncal: 'Troncal',
   practiques: 'Pràctiques',
-  pràctiques: 'Pràctiques',
   tfg: 'TFG',
+  guia: SURVIVAL_GUIDE_SECTION_LABEL,
+  guies: SURVIVAL_GUIDE_SECTION_LABEL,
+  guias: SURVIVAL_GUIDE_SECTION_LABEL,
+  supervivencia: SURVIVAL_GUIDE_SECTION_LABEL,
+  'guia supervivencia': SURVIVAL_GUIDE_SECTION_LABEL,
+  'guies supervivencia': SURVIVAL_GUIDE_SECTION_LABEL,
+  'guias supervivencia': SURVIVAL_GUIDE_SECTION_LABEL,
+  'guia de supervivencia': SURVIVAL_GUIDE_SECTION_LABEL,
+  'guies de supervivencia': SURVIVAL_GUIDE_SECTION_LABEL,
+  'guias de supervivencia': SURVIVAL_GUIDE_SECTION_LABEL,
 }
 
 function capitalizeWord(value: string): string {
@@ -245,17 +313,25 @@ function capitalizeWord(value: string): string {
 
 export function formatCourseLabel(curs?: string): string | null {
   if (!curs?.trim()) return null
-  const key = curs.trim().toLowerCase()
+  const key = normalizeMetaKey(curs)
+  if (isSurvivalGuideKey(key)) return SURVIVAL_GUIDE_SECTION_LABEL
   return COURSE_LABELS[key]?.label ?? capitalizeWord(curs)
 }
 
 export function formatSemesterLabel(semestre?: string): string | null {
   if (!semestre?.trim()) return null
-  const key = semestre.trim().toLowerCase()
+  const key = normalizeMetaKey(semestre)
   return SEMESTER_LABELS[key]?.label ?? capitalizeWord(semestre)
 }
 
 export function formatCourseSemesterLabel(meta?: SubjectMetadata): string | null {
+  if (isSurvivalGuideMeta(meta)) {
+    const sem = formatSemesterLabel(meta?.semestre)
+    if (sem && normalizeMetaKey(sem) !== 'general') {
+      return `${SURVIVAL_GUIDE_SECTION_LABEL} · ${sem}`
+    }
+    return SURVIVAL_GUIDE_SECTION_LABEL
+  }
   const curs = formatCourseLabel(meta?.curs)
   const semestre = formatSemesterLabel(meta?.semestre)
   if (curs && semestre) return `${curs} · ${semestre}`
@@ -263,18 +339,26 @@ export function formatCourseSemesterLabel(meta?: SubjectMetadata): string | null
 }
 
 export function formatTagLabel(tag: string): string {
-  const key = tag.trim().toLowerCase()
-  return TAG_LABELS[key] ?? capitalizeWord(tag.replace(/-/g, ' '))
+  const key = normalizeMetaKey(tag)
+  if (isSurvivalGuideKey(key)) return SURVIVAL_GUIDE_SECTION_LABEL
+  return TAG_LABELS[key] ?? capitalizeWord(tag.replace(/[-_]+/g, ' '))
 }
 
 function getCourseRank(curs?: string): number {
   if (!curs?.trim()) return 99
-  return COURSE_LABELS[curs.trim().toLowerCase()]?.rank ?? 50
+  const key = normalizeMetaKey(curs)
+  if (isSurvivalGuideKey(key)) return SURVIVAL_GUIDE_SECTION_RANK
+  return COURSE_LABELS[key]?.rank ?? 50
+}
+
+function getEffectiveCourseRank(meta?: SubjectMetadata): number {
+  if (isSurvivalGuideMeta(meta)) return SURVIVAL_GUIDE_SECTION_RANK
+  return getCourseRank(meta?.curs)
 }
 
 function getSemesterRank(semestre?: string): number {
   if (!semestre?.trim()) return 99
-  return SEMESTER_LABELS[semestre.trim().toLowerCase()]?.rank ?? 50
+  return SEMESTER_LABELS[normalizeMetaKey(semestre)]?.rank ?? 50
 }
 
 export interface SemesterGroup {
@@ -286,21 +370,30 @@ export interface SemesterGroup {
 export interface CourseGroup {
   label: string
   rank: number
+  isGuideGroup: boolean
   semesters: SemesterGroup[]
 }
 
 export function groupSubjectsByCurriculum(subjects: VaultSubject[]): CourseGroup[] {
-  const courseMap = new Map<string, { rank: number; semMap: Map<string, SemesterGroup> }>()
+  const courseMap = new Map<
+    string,
+    { rank: number; isGuideGroup: boolean; semMap: Map<string, SemesterGroup> }
+  >()
 
   for (const subject of subjects) {
-    const courseLabel = formatCourseLabel(subject.meta?.curs) ?? 'Altres assignatures'
-    const courseRank = getCourseRank(subject.meta?.curs)
+    const isGuide = isSurvivalGuideSubject(subject)
+    const courseLabel = isGuide
+      ? SURVIVAL_GUIDE_SECTION_LABEL
+      : (formatCourseLabel(subject.meta?.curs) ?? 'Altres assignatures')
+    const courseRank = isGuide
+      ? SURVIVAL_GUIDE_SECTION_RANK
+      : getCourseRank(subject.meta?.curs)
     const semLabel = formatSemesterLabel(subject.meta?.semestre) ?? 'General'
     const semRank = getSemesterRank(subject.meta?.semestre)
 
     let courseEntry = courseMap.get(courseLabel)
     if (!courseEntry) {
-      courseEntry = { rank: courseRank, semMap: new Map() }
+      courseEntry = { rank: courseRank, isGuideGroup: isGuide, semMap: new Map() }
       courseMap.set(courseLabel, courseEntry)
     }
 
@@ -317,6 +410,7 @@ export function groupSubjectsByCurriculum(subjects: VaultSubject[]): CourseGroup
     .map(([label, data]) => ({
       label,
       rank: data.rank,
+      isGuideGroup: data.isGuideGroup,
       semesters: Array.from(data.semMap.values()).sort((a, b) => a.rank - b.rank),
     }))
     .sort((a, b) => a.rank - b.rank)
@@ -509,7 +603,7 @@ export function buildCatalogFromTree(
   const sortedSubjectNames = Array.from(subjectMap.keys()).sort((a, b) => {
     const metaA = metaBySubject[a]
     const metaB = metaBySubject[b]
-    const courseDiff = getCourseRank(metaA?.curs) - getCourseRank(metaB?.curs)
+    const courseDiff = getEffectiveCourseRank(metaA) - getEffectiveCourseRank(metaB)
     if (courseDiff !== 0) return courseDiff
     const semDiff = getSemesterRank(metaA?.semestre) - getSemesterRank(metaB?.semestre)
     if (semDiff !== 0) return semDiff
@@ -518,18 +612,26 @@ export function buildCatalogFromTree(
     return a.localeCompare(b, 'ca', { numeric: true, sensitivity: 'base' })
   })
 
-  const subjects: VaultSubject[] = sortedSubjectNames.map((name, index) => {
+  let academicIndex = 0
+  let guideIndex = 0
+  const subjects: VaultSubject[] = sortedSubjectNames.map((name) => {
     const notes = sortNodesNaturally(subjectMap.get(name) ?? [])
+    const meta = metaBySubject[name]
+    const isGuide = isSurvivalGuideMeta(meta)
+    const romanNumeral = isGuide
+      ? String(++guideIndex).padStart(2, '0')
+      : (ROMAN_NUMERALS[academicIndex++] ?? String(academicIndex))
+
     return {
       name,
       slug: slugify(name),
-      romanNumeral: ROMAN_NUMERALS[index] ?? String(index + 1),
+      romanNumeral,
       path: name,
       totalNotes: notes.length,
       draftNotes: notes.filter((n) => n.isDraft).length,
       rootFolder: buildFolderTree(name, name, notes),
       allNotes: notes,
-      meta: metaBySubject[name],
+      meta,
     }
   })
 
@@ -918,6 +1020,17 @@ function transformMarkdownOutsideCodeFences(
     .join('\n')
 }
 
+function stripHtmlTagsForText(input: string): string {
+  return input
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+}
+
 export function extractHeadings(markdown: string): MarkdownHeading[] {
   const lines = markdown.split(/\r?\n/)
   const headings: MarkdownHeading[] = []
@@ -931,11 +1044,24 @@ export function extractHeadings(markdown: string): MarkdownHeading[] {
     }
     if (inCodeFence) continue
 
-    const match = line.match(/^(#{1,3})\s+(.+?)\s*#*\s*$/)
-    if (!match) continue
+    let level = 0
+    let rawHeading = ''
 
-    const level = match[1].length
-    const text = match[2]
+    const mdMatch = line.match(/^(#{1,3})\s+(.+?)\s*#*\s*$/)
+    if (mdMatch) {
+      level = mdMatch[1].length
+      rawHeading = mdMatch[2]
+    } else {
+      const htmlMatch = line.match(/<h([1-3])(?:\s[^>]*)?>([\s\S]*?)<\/h\1>/i)
+      if (htmlMatch) {
+        level = Number(htmlMatch[1])
+        rawHeading = htmlMatch[2]
+      }
+    }
+
+    if (!level || !rawHeading) continue
+
+    const text = stripHtmlTagsForText(rawHeading)
       .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
       .replace(/\[\[#([^\]]+)\]\]/g, '$1')
       .replace(/\[\[([^\]#]+)#([^\]]+)\]\]/g, '$1 › $2')
@@ -943,6 +1069,7 @@ export function extractHeadings(markdown: string): MarkdownHeading[] {
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/==([^=]+)==/g, '$1')
       .replace(/[*_`~]/g, '')
+      .replace(/\s+/g, ' ')
       .trim()
 
     if (!text) continue
@@ -1042,6 +1169,17 @@ export function preprocessObsidianMarkdown(
       },
     )
 
+    // 4. Resol atributs src relatius dins etiquetes HTML <img src="./img.png"> cap a raw.githubusercontent.com
+    next = next.replace(
+      /(<img\b[^>]*?\bsrc=["'])(?!https?:\/\/|data:|#|\/)([^"']+)(["'])/gi,
+      (_, prefix: string, relPath: string, suffix: string) => {
+        const cleaned = relPath.trim().replace(/^\.\//, '')
+        const fullPath = baseDir ? `${baseDir}/${cleaned}` : cleaned
+        const rawUrl = getRawFileUrl(fullPath, catalog.commitSha ?? VAULT_BRANCH)
+        return `${prefix}${rawUrl}${suffix}`
+      },
+    )
+
     return next
   })
 
@@ -1050,7 +1188,9 @@ export function preprocessObsidianMarkdown(
 }
 
 function countReadableWords(rawMarkdown: string): number {
-  const clean = stripObsidianComments(stripFrontmatter(rawMarkdown)).trim()
+  const clean = stripHtmlTagsForText(
+    stripObsidianComments(stripFrontmatter(rawMarkdown)),
+  ).trim()
   if (!clean) return 0
   return clean.split(/\s+/).filter(Boolean).length
 }

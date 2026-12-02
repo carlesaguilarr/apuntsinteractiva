@@ -61,6 +61,13 @@ function cleanMarkdownLineToPlainText(line: string): string {
   return line
     .replace(/^(\s*)>\s*\[![a-zA-Z0-9_-]+\][+-]?\s*/, '')
     .replace(/^\s*>\s?/, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
     .replace(/!\[\[([^\]]+)\]\]/g, (_, inner: string) => {
       const parts = inner.split('|')
       const candidate = parts.length > 1 && !/^\d+(x\d+)?$/i.test(parts[1].trim())
@@ -126,13 +133,19 @@ export function buildIndexedNoteRecord(
     }
 
     if (!inCodeFence) {
-      const headingMatch = line.match(/^(#{1,3})\s+(.+?)\s*#*\s*$/)
-      if (headingMatch) {
+      const mdHeadingMatch = line.match(/^(#{1,3})\s+(.+?)\s*#*\s*$/)
+      const htmlHeadingMatch = !mdHeadingMatch
+        ? line.match(/<h([1-3])(?:\s[^>]*)?>([\s\S]*?)<\/h\1>/i)
+        : null
+
+      if (mdHeadingMatch || htmlHeadingMatch) {
         flushSection()
         headingCounter += 1
 
-        const level = headingMatch[1].length
-        const headingText = headingMatch[2]
+        const level = mdHeadingMatch ? mdHeadingMatch[1].length : Number(htmlHeadingMatch![1])
+        const rawHeadingText = mdHeadingMatch ? mdHeadingMatch[2] : htmlHeadingMatch![2]
+        const headingText = rawHeadingText
+          .replace(/<[^>]+>/g, ' ')
           .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
           .replace(/\[\[#([^\]]+)\]\]/g, '$1')
           .replace(/\[\[([^\]#]+)#([^\]]+)\]\]/g, '$1 › $2')
@@ -140,7 +153,10 @@ export function buildIndexedNoteRecord(
           .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
           .replace(/==([^=]+)==/g, '$1')
           .replace(/[*_`~]/g, '')
+          .replace(/\s+/g, ' ')
           .trim()
+
+        if (!headingText) continue
 
         let baseId = slugify(headingText) || `seccio-${headingCounter}`
         const count = usedIds.get(baseId) ?? 0

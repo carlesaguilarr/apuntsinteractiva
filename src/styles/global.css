@@ -620,9 +620,44 @@ button {
   font-weight: 500;
 }
 
+.subject-card.is-guide {
+  border-top: 2px solid var(--accent-brass);
+}
+
+.subject-card.is-guide .subject-numeral {
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-brass);
+}
+
+.subject-description {
+  margin: 0 0 0.85rem;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.subject-detail-description {
+  margin: 0.75rem 0 0;
+  max-width: 60ch;
+  font-size: 0.98rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
 .subject-meta-tag.tag-optativa {
   background-color: var(--accent-brass-soft);
   color: var(--accent-brass);
+}
+
+.subject-meta-tag.tag-guia {
+  background-color: var(--accent-brass-soft);
+  color: var(--accent-brass);
+  border: 1px solid var(--border-hairline);
 }
 
 .filter-pills-bar {
@@ -639,9 +674,29 @@ button {
 }
 
 .course-group-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   padding-bottom: 0.65rem;
   border-bottom: 2px solid var(--border-strong);
   margin-bottom: 1.4rem;
+}
+
+.course-group.is-guides .course-group-header {
+  border-bottom-color: var(--accent-brass);
+}
+
+.course-group.is-guides .course-group-title em {
+  color: var(--accent-brass);
+}
+
+.course-group-subtitle {
+  font-family: var(--font-editorial);
+  font-style: italic;
+  font-size: 1.05rem;
+  color: var(--accent-brass);
 }
 
 .course-group-title {
@@ -871,6 +926,11 @@ button {
 .badge-pdf {
   background-color: var(--accent-primary-soft);
   color: var(--accent-primary);
+}
+
+.badge-guide {
+  background-color: var(--accent-brass-soft);
+  color: var(--accent-brass);
 }
 
 .badge-status-pending {

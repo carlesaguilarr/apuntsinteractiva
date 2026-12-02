@@ -2,7 +2,13 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, GitBranch } from 'lucide-react'
 import { useVault } from '../context/vaultStore'
-import { formatTagLabel, groupSubjectsByCurriculum } from '../services/vaultService'
+import {
+  formatTagLabel,
+  groupSubjectsByCurriculum,
+  isSurvivalGuideSubject,
+  isSurvivalGuideTag,
+  normalizeTagKey,
+} from '../services/vaultService'
 
 function renderCourseTitle(label: string) {
   const parts = label.split(' ')
@@ -29,8 +35,11 @@ export function HomePage() {
     if (!catalog) return []
     const set = new Set<string>()
     for (const s of catalog.subjects) {
+      if (isSurvivalGuideSubject(s)) {
+        set.add('guies-supervivencia')
+      }
       for (const t of s.meta?.tags ?? []) {
-        set.add(t.toLowerCase())
+        set.add(normalizeTagKey(t))
       }
     }
     return Array.from(set)
@@ -39,9 +48,12 @@ export function HomePage() {
   const filteredSubjects = useMemo(() => {
     if (!catalog) return []
     if (selectedTag === 'totes') return catalog.subjects
-    return catalog.subjects.filter((s) =>
-      (s.meta?.tags ?? []).some((t) => t.toLowerCase() === selectedTag),
-    )
+    return catalog.subjects.filter((s) => {
+      if (selectedTag === 'guies-supervivencia' && isSurvivalGuideSubject(s)) {
+        return true
+      }
+      return (s.meta?.tags ?? []).some((t) => normalizeTagKey(t) === selectedTag)
+    })
   }, [catalog, selectedTag])
 
   const courseGroups = useMemo(
@@ -158,72 +170,109 @@ export function HomePage() {
           ) : (
             <div className="curriculum-stack">
               {courseGroups.map((course) => (
-                <div key={course.label} className="course-group">
+                <div
+                  key={course.label}
+                  className={`course-group ${course.isGuideGroup ? 'is-guides' : ''}`}
+                >
                   <div className="course-group-header">
                     <h3 className="course-group-title">{renderCourseTitle(course.label)}</h3>
+                    {course.isGuideGroup && (
+                      <span className="course-group-subtitle">Recursos visuals</span>
+                    )}
                   </div>
 
-                  {course.semesters.map((semester) => (
-                    <div key={`${course.label}-${semester.label}`} className="semester-group">
-                      <div className="semester-group-header">
-                        <h4 className="semester-group-title">{semester.label}</h4>
-                        <span className="semester-group-count">
-                          {semester.subjects.length}{' '}
-                          {semester.subjects.length === 1 ? 'assignatura' : 'assignatures'}
-                        </span>
-                      </div>
+                  {course.semesters.map((semester) => {
+                    const totalGuideDocs = semester.subjects.reduce(
+                      (acc, s) => acc + s.totalNotes,
+                      0,
+                    )
+                    const semesterHeading =
+                      course.isGuideGroup && semester.label === 'General'
+                        ? 'Guies pràctiques'
+                        : semester.label
+                    const semesterCountText = course.isGuideGroup
+                      ? `${totalGuideDocs} ${totalGuideDocs === 1 ? 'guia' : 'guies'}`
+                      : `${semester.subjects.length} ${semester.subjects.length === 1 ? 'assignatura' : 'assignatures'}`
 
-                      <div className="subjects-grid">
-                        {semester.subjects.map((subject) => {
-                          const tags = subject.meta?.tags ?? []
+                    return (
+                      <div key={`${course.label}-${semester.label}`} className="semester-group">
+                        <div className="semester-group-header">
+                          <h4 className="semester-group-title">{semesterHeading}</h4>
+                          <span className="semester-group-count">{semesterCountText}</span>
+                        </div>
 
-                          return (
-                            <Link
-                              key={subject.slug}
-                              to={`/assignatura/${subject.slug}`}
-                              className="subject-card"
-                            >
-                              <div>
-                                <div className="subject-card-top">
-                                  <span className="subject-numeral">{subject.romanNumeral}</span>
-                                  <span className="subject-count">
-                                    {subject.totalNotes}{' '}
-                                    {subject.totalNotes === 1 ? 'document' : 'documents'}
-                                  </span>
+                        <div className="subjects-grid">
+                          {semester.subjects.map((subject) => {
+                            const tags = subject.meta?.tags ?? []
+                            const isGuide = isSurvivalGuideSubject(subject)
+
+                            return (
+                              <Link
+                                key={subject.slug}
+                                to={`/assignatura/${subject.slug}`}
+                                className={`subject-card ${isGuide ? 'is-guide' : ''}`}
+                              >
+                                <div>
+                                  <div className="subject-card-top">
+                                    <span className="subject-numeral">
+                                      {isGuide ? `Guia · ${subject.romanNumeral}` : subject.romanNumeral}
+                                    </span>
+                                    <span className="subject-count">
+                                      {subject.totalNotes}{' '}
+                                      {isGuide
+                                        ? subject.totalNotes === 1
+                                          ? 'guia'
+                                          : 'guies'
+                                        : subject.totalNotes === 1
+                                          ? 'document'
+                                          : 'documents'}
+                                    </span>
+                                  </div>
+
+                                  <h5 className="subject-name">{subject.name}</h5>
+
+                                  {subject.meta?.descripcio && (
+                                    <p className="subject-description">{subject.meta.descripcio}</p>
+                                  )}
+
+                                  {tags.length > 0 && (
+                                    <div className="subject-meta-tags">
+                                      {tags.map((tag) => {
+                                        const tagClass = isSurvivalGuideTag(tag)
+                                          ? 'tag-guia'
+                                          : tag.toLowerCase().includes('optativ')
+                                            ? 'tag-optativa'
+                                            : ''
+                                        return (
+                                          <span
+                                            key={tag}
+                                            className={`subject-meta-tag ${tagClass}`}
+                                          >
+                                            {formatTagLabel(tag)}
+                                          </span>
+                                        )
+                                      })}
+                                    </div>
+                                  )}
+
+                                  <ul className="subject-preview-list">
+                                    {subject.allNotes.slice(0, 3).map((note) => (
+                                      <li key={note.path}>{note.title}</li>
+                                    ))}
+                                  </ul>
                                 </div>
 
-                                <h5 className="subject-name">{subject.name}</h5>
-
-                                {tags.length > 0 && (
-                                  <div className="subject-meta-tags">
-                                    {tags.map((tag) => (
-                                      <span
-                                        key={tag}
-                                        className={`subject-meta-tag ${tag.toLowerCase().includes('optativ') ? 'tag-optativa' : ''}`}
-                                      >
-                                        {formatTagLabel(tag)}
-                                      </span>
-                                    ))}
-                                  </div>
-                                )}
-
-                                <ul className="subject-preview-list">
-                                  {subject.allNotes.slice(0, 3).map((note) => (
-                                    <li key={note.path}>{note.title}</li>
-                                  ))}
-                                </ul>
-                              </div>
-
-                              <div className="subject-card-footer">
-                                <span>Obrir dossier</span>
-                                <ArrowRight size={15} />
-                              </div>
-                            </Link>
-                          )
-                        })}
+                                <div className="subject-card-footer">
+                                  <span>{isGuide ? 'Obrir guies' : 'Obrir dossier'}</span>
+                                  <ArrowRight size={15} />
+                                </div>
+                              </Link>
+                            )
+                          })}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               ))}
             </div>
