@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type CSSProperties } from 'react'
 import { AlertTriangle, Check, Copy, Maximize2 } from 'lucide-react'
 import { useTheme } from '../context/themeStore'
 
@@ -11,6 +11,19 @@ interface MermaidRenderState {
   key: string
   svg: string | null
   error: string | null
+  wideMinWidth: number | null
+}
+
+function getWideDiagramMinWidth(svg: string): number | null {
+  const vbMatch = svg.match(/viewBox=["']\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)\s*["']/i)
+  if (!vbMatch) return null
+  const width = Number(vbMatch[1])
+  const height = Number(vbMatch[2])
+  if (!Number.isFinite(width) || !Number.isFinite(height) || height <= 0) return null
+  if (width > 540 && width / height > 1.75) {
+    return Math.min(Math.max(Math.round(width * 0.72), 480), 760)
+  }
+  return null
 }
 
 let renderQueue: Promise<unknown> = Promise.resolve()
@@ -100,7 +113,12 @@ export function MermaidDiagram({ code, onExpand }: MermaidDiagramProps) {
     })
       .then((svg) => {
         if (!cancelled) {
-          setState({ key: renderKey, svg, error: null })
+          setState({
+            key: renderKey,
+            svg,
+            error: null,
+            wideMinWidth: getWideDiagramMinWidth(svg),
+          })
         }
       })
       .catch((err) => {
@@ -112,6 +130,7 @@ export function MermaidDiagram({ code, onExpand }: MermaidDiagramProps) {
               err instanceof Error
                 ? err.message
                 : 'No s’ha pogut renderitzar el diagrama Mermaid.',
+            wideMinWidth: null,
           })
         }
       })
@@ -134,9 +153,10 @@ export function MermaidDiagram({ code, onExpand }: MermaidDiagramProps) {
   const isLoading = !state || state.key !== renderKey
   const activeSvg = state?.key === renderKey ? state.svg : null
   const activeError = state?.key === renderKey ? state.error : null
+  const wideMinWidth = state?.key === renderKey ? state.wideMinWidth : null
 
   return (
-    <figure className="mermaid-block">
+    <figure className={`mermaid-block ${wideMinWidth ? 'is-wide-diagram' : ''}`}>
       <div className="code-block-header">
         <span className="code-block-lang">Diagrama · Mermaid</span>
         <div className="code-block-actions">
@@ -182,20 +202,32 @@ export function MermaidDiagram({ code, onExpand }: MermaidDiagramProps) {
           </details>
         </div>
       ) : activeSvg ? (
-        <div
-          className="mermaid-canvas"
-          role="button"
-          tabIndex={0}
-          aria-label="Ampliar diagrama Mermaid"
-          onClick={() => onExpand?.(activeSvg, 'Diagrama Mermaid')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              onExpand?.(activeSvg, 'Diagrama Mermaid')
+        <>
+          <div
+            className={`mermaid-canvas ${wideMinWidth ? 'is-wide-diagram' : ''}`}
+            style={
+              wideMinWidth
+                ? ({ '--mermaid-min-w': `${wideMinWidth}px` } as CSSProperties)
+                : undefined
             }
-          }}
-          dangerouslySetInnerHTML={{ __html: activeSvg }}
-        />
+            role="button"
+            tabIndex={0}
+            aria-label="Ampliar diagrama Mermaid"
+            onClick={() => onExpand?.(activeSvg, 'Diagrama Mermaid')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onExpand?.(activeSvg, 'Diagrama Mermaid')
+              }
+            }}
+            dangerouslySetInnerHTML={{ __html: activeSvg }}
+          />
+          {wideMinWidth && (
+            <div className="mermaid-mobile-hint">
+              Llisca horitzontalment o toca el diagrama per ampliar
+            </div>
+          )}
+        </>
       ) : null}
     </figure>
   )

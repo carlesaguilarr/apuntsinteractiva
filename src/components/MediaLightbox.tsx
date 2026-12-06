@@ -131,7 +131,7 @@ function MediaLightboxInner({
         </div>
 
         <div
-          className="lightbox-stage"
+          className={`lightbox-stage ${zoom > 1 ? 'is-zoomed' : ''}`}
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose()
           }}
@@ -141,13 +141,29 @@ function MediaLightboxInner({
               src={media.src}
               alt={media.alt}
               className="lightbox-image"
-              style={{ transform: `scale(${zoom})` }}
+              style={
+                zoom !== 1
+                  ? {
+                      width: `${Math.round(zoom * 100)}%`,
+                      maxWidth: 'none',
+                      maxHeight: zoom > 1 ? 'none' : '100%',
+                    }
+                  : undefined
+              }
               onClick={() => setZoom((z) => (z === 1 ? 1.75 : 1))}
             />
           ) : (
             <div
               className="lightbox-svg-stage"
-              style={{ transform: `scale(${zoom})` }}
+              style={
+                zoom !== 1
+                  ? {
+                      width: `${Math.round(zoom * 100)}%`,
+                      maxWidth: 'none',
+                      maxHeight: zoom > 1 ? 'none' : '100%',
+                    }
+                  : undefined
+              }
               dangerouslySetInnerHTML={{ __html: media.svg }}
             />
           )}

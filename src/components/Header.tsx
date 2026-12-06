@@ -29,12 +29,17 @@ export function Header() {
     <header className="masthead">
       <div className="masthead-strip">
         <div className="container masthead-strip-inner">
-          <span>UAB · Grau en Comunicació Interactiva</span>
+          <span className="masthead-strip-brand">UAB · Grau en Comunicació Interactiva</span>
           <div className="masthead-sync-group">
-            <span>
+            <span className="masthead-sync-summary">
               {catalog
                 ? `${catalog.subjects.length} assignatures · ${catalog.allNotes.length} apunts · Sincronitzat a les ${formattedSync}`
                 : 'Connectant amb l’arxiu...'}
+            </span>
+            <span className="masthead-sync-compact">
+              {catalog
+                ? `${catalog.allNotes.length} apunts · ${formattedSync}`
+                : 'Connectant...'}
             </span>
             {refreshFeedback?.type === 'updated' && (
               <span className="sync-status-pill is-success" role="status" aria-live="polite">

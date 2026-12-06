@@ -1,8 +1,10 @@
 import { defaultSchema, type Options as SanitizeSchema } from 'rehype-sanitize'
+import { slugify } from '../services/vaultService'
 
 interface HastNode {
   type: string
   tagName?: string
+  value?: string
   properties?: Record<string, unknown>
   children?: HastNode[]
 }
@@ -189,6 +191,43 @@ function sanitizeStyleTree(node: HastNode): void {
 export function rehypeSanitizeStyle() {
   return (tree: HastNode) => {
     sanitizeStyleTree(tree)
+  }
+}
+
+function extractHastText(node: HastNode): string {
+  if (node.type === 'text' && typeof node.value === 'string') return node.value
+  if (Array.isArray(node.children)) {
+    return node.children.map(extractHastText).join('')
+  }
+  return ''
+}
+
+export function rehypeHeadingIds() {
+  return (tree: HastNode) => {
+    const usedIds = new Map<string, number>()
+
+    const walk = (node: HastNode) => {
+      if (
+        node.type === 'element' &&
+        (node.tagName === 'h1' || node.tagName === 'h2' || node.tagName === 'h3')
+      ) {
+        const plain = extractHastText(node).replace(/\s+/g, ' ').trim()
+        const base = slugify(plain) || 'seccio'
+        const count = usedIds.get(base) ?? 0
+        usedIds.set(base, count + 1)
+        const id = count === 0 ? base : `${base}-${count + 1}`
+        node.properties = { ...(node.properties ?? {}), id }
+        return
+      }
+
+      if (Array.isArray(node.children)) {
+        for (const child of node.children) {
+          walk(child)
+        }
+      }
+    }
+
+    walk(tree)
   }
 }
 

@@ -37,7 +37,7 @@ import {
 import type { MarkdownHeading } from '../types/vault'
 import { slugify } from '../services/vaultService'
 import { remarkObsidianHighlight } from '../utils/remarkObsidianHighlight'
-import { rehypeSanitizeStyle, SAFE_HTML_SCHEMA } from '../utils/rehypeSafeHtml'
+import { rehypeHeadingIds, rehypeSanitizeStyle, SAFE_HTML_SCHEMA } from '../utils/rehypeSafeHtml'
 import { cancelSmoothWheelScroll } from '../utils/smoothWheelScroll'
 import { MediaLightbox, type LightboxMedia } from './MediaLightbox'
 import { MermaidDiagram } from './MermaidDiagram'
@@ -359,6 +359,7 @@ const REHYPE_PLUGINS = [
   rehypeRaw,
   [rehypeSanitize, SAFE_HTML_SCHEMA] as const,
   rehypeSanitizeStyle,
+  rehypeHeadingIds,
   [rehypeKatex, { strict: false }] as const,
   [
     rehypeHighlight,
@@ -392,16 +393,8 @@ export function MarkdownRenderer({
     setLightboxMedia({ kind: 'svg', svg, title })
   }, [])
 
-  // Mantenim un comptador pur per renderització per assignar els mateixos IDs que l'índex
-  const usedCounts = new Map<string, number>()
-
-  const resolveHeadingId = (children: ReactNode): string => {
-    const plain = getTextContent(children).trim()
-    const base = slugify(plain) || 'seccio'
-    const currentCount = usedCounts.get(base) ?? 0
-    usedCounts.set(base, currentCount + 1)
-    const candidate = currentCount === 0 ? base : `${base}-${currentCount + 1}`
-
+  const resolveHeadingId = (rawId: string | undefined, children: ReactNode): string => {
+    const candidate = rawId || slugify(getTextContent(children).trim()) || 'seccio'
     const matched = headings.find((h) => h.id === candidate)
     return matched ? matched.id : candidate
   }
@@ -414,10 +407,10 @@ export function MarkdownRenderer({
           rehypePlugins={REHYPE_PLUGINS as never}
           urlTransform={(url) => url}
           components={{
-            h1: ({ children, className, style }) => (
+            h1: ({ id, children, className, style }) => (
               <ProseHeading
                 level={1}
-                id={resolveHeadingId(children)}
+                id={resolveHeadingId(id, children)}
                 className={className}
                 style={style}
                 onJumpToSection={handleJumpToSection}
@@ -425,10 +418,10 @@ export function MarkdownRenderer({
                 {children}
               </ProseHeading>
             ),
-            h2: ({ children, className, style }) => (
+            h2: ({ id, children, className, style }) => (
               <ProseHeading
                 level={2}
-                id={resolveHeadingId(children)}
+                id={resolveHeadingId(id, children)}
                 className={className}
                 style={style}
                 onJumpToSection={handleJumpToSection}
@@ -436,10 +429,10 @@ export function MarkdownRenderer({
                 {children}
               </ProseHeading>
             ),
-            h3: ({ children, className, style }) => (
+            h3: ({ id, children, className, style }) => (
               <ProseHeading
                 level={3}
-                id={resolveHeadingId(children)}
+                id={resolveHeadingId(id, children)}
                 className={className}
                 style={style}
                 onJumpToSection={handleJumpToSection}

@@ -36,6 +36,7 @@ export function NoteReaderPage() {
   const [loadedState, setLoadedState] = useState<{ path: string; note: LoadedNote } | null>(null)
   const [errorState, setErrorState] = useState<{ path: string; message: string } | null>(null)
   const [indexOpen, setIndexOpen] = useState(false)
+  const [mobileTocOpenPath, setMobileTocOpenPath] = useState<string | null>(null)
   const [readProgress, setReadProgress] = useState(0)
   const [activeHeadingState, setActiveHeadingState] = useState<{
     path: string
@@ -125,6 +126,7 @@ export function NoteReaderPage() {
     noteItem && activeHeadingState?.path === noteItem.path
       ? activeHeadingState.id
       : (loadedNote?.headings[0]?.id ?? '')
+  const mobileTocOpen = Boolean(noteItem && mobileTocOpenPath === noteItem.path)
 
   const jumpToSection = useCallback(
     (rawSectionId: string, syncQueryParam = false) => {
@@ -153,7 +155,13 @@ export function NoteReaderPage() {
       if (!targetEl) return
 
       cancelSmoothWheelScroll()
-      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      const headerHeight =
+        document.querySelector<HTMLElement>('.masthead')?.getBoundingClientRect().height ?? 88
+      const targetTop = Math.max(
+        0,
+        targetEl.getBoundingClientRect().top + window.scrollY - headerHeight - 16,
+      )
+      window.scrollTo({ top: targetTop, behavior: 'smooth' })
       setActiveHeadingState({ path: noteItem.path, id: resolvedId })
 
       targetEl.classList.remove('heading-flash')
@@ -162,6 +170,7 @@ export function NoteReaderPage() {
       window.setTimeout(() => targetEl?.classList.remove('heading-flash'), 1800)
 
       if (syncQueryParam) {
+        lastScrolledTargetRef.current = `${noteItem.path}::${resolvedId}`
         setSearchParams(
           (prev) => {
             const next = new URLSearchParams(prev)
@@ -393,6 +402,71 @@ export function NoteReaderPage() {
           </section>
         )}
 
+        {loadedNote && noteItem.extension !== 'pdf' && loadedNote.headings.length > 0 && (
+          <section className="mobile-toc-drawer" aria-label="Taula de continguts de l’apunt">
+            <button
+              type="button"
+              className="subject-index-toggle"
+              aria-expanded={mobileTocOpen}
+              onClick={() =>
+                setMobileTocOpenPath((prev) => (prev === noteItem.path ? null : noteItem.path))
+              }
+            >
+              <span className="subject-index-toggle-label">
+                <List size={15} color="var(--accent-brass)" style={{ flexShrink: 0 }} />
+                <span>
+                  En aquest apunt · <strong>{loadedNote.headings.length}</strong>{' '}
+                  {loadedNote.headings.length === 1 ? 'apartat' : 'apartats'}
+                </span>
+                <span className="toc-progress-pill">{progressPercent}%</span>
+              </span>
+              <span className="subject-index-chevron">
+                {mobileTocOpen ? (
+                  <>
+                    Amagar <ChevronUp size={15} />
+                  </>
+                ) : (
+                  <>
+                    Apartats <ChevronDown size={15} />
+                  </>
+                )}
+              </span>
+            </button>
+
+            {mobileTocOpen && (
+              <div className="subject-index-panel">
+                <ul className="toc-list">
+                  {loadedNote.headings.map((h) => {
+                    const isActive = activeHeadingId === h.id
+                    return (
+                      <li
+                        key={h.id}
+                        className={`toc-item level-${h.level} ${isActive ? 'active' : ''}`}
+                      >
+                        <a
+                          href={`#${h.id}`}
+                          aria-current={isActive ? 'location' : undefined}
+                          onClick={(e) => {
+                            e.preventDefault()
+                            setMobileTocOpenPath(null)
+                            window.requestAnimationFrame(() => {
+                              window.requestAnimationFrame(() => {
+                                jumpToSection(h.id, true)
+                              })
+                            })
+                          }}
+                        >
+                          {h.text}
+                        </a>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
+
         <div className="reader-layout">
           <article ref={articleRef} className="article-paper">
             <header className="article-header">
@@ -455,24 +529,20 @@ export function NoteReaderPage() {
             )}
 
             {noteItem.extension === 'pdf' ? (
-              <div>
+              <div className="pdf-viewer-wrap">
                 <iframe
                   src={noteItem.rawUrl}
                   title={noteItem.title}
-                  style={{
-                    width: '100%',
-                    height: '72vh',
-                    border: '1px solid var(--border-hairline)',
-                    borderRadius: 'var(--radius-sm)',
-                  }}
+                  className="pdf-viewer-frame"
                 />
-                <div style={{ marginTop: '1rem' }}>
+                <div className="pdf-viewer-actions">
                   <a
                     href={noteItem.rawUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="btn-primary"
                   >
+                    <ExternalLink size={15} />
                     Obrir PDF en una pestanya nova
                   </a>
                 </div>
@@ -507,42 +577,26 @@ export function NoteReaderPage() {
               </Suspense>
             ) : null}
 
-            <footer
-              style={{
-                marginTop: '3rem',
-                paddingTop: '1.5rem',
-                borderTop: '1px solid var(--border-hairline)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: '1rem',
-                flexWrap: 'wrap',
-              }}
-            >
+            <footer className="article-footer-nav">
               {prevNote ? (
                 <Link
                   to={`/apunt/${prevNote.slug}`}
-                  className="btn-secondary"
-                  style={{ maxWidth: '48%' }}
+                  className="btn-secondary article-nav-btn article-nav-prev"
                 >
-                  <ArrowLeft size={15} />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {prevNote.title}
-                  </span>
+                  <ArrowLeft size={15} style={{ flexShrink: 0 }} />
+                  <span className="article-nav-label">{prevNote.title}</span>
                 </Link>
               ) : (
-                <span />
+                <span className="article-nav-spacer" />
               )}
 
               {nextNote && (
                 <Link
                   to={`/apunt/${nextNote.slug}`}
-                  className="btn-secondary"
-                  style={{ maxWidth: '48%', marginLeft: 'auto' }}
+                  className="btn-secondary article-nav-btn article-nav-next"
                 >
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {nextNote.title}
-                  </span>
-                  <ArrowRight size={15} />
+                  <span className="article-nav-label">{nextNote.title}</span>
+                  <ArrowRight size={15} style={{ flexShrink: 0 }} />
                 </Link>
               )}
             </footer>
