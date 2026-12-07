@@ -8,6 +8,7 @@ import {
   Folder,
   FolderOpen,
 } from 'lucide-react'
+import { SubjectExportMenu } from '../components/SubjectExportMenu'
 import { useVault } from '../context/vaultStore'
 import {
   formatCourseSemesterLabel,
@@ -202,13 +203,16 @@ export function SubjectDetailPage() {
           )}
         </div>
 
-        <Link
-          to={`/colaborar?assignatura=${encodeURIComponent(subject.name)}`}
-          className="btn-primary"
-        >
-          <FilePlus2 size={16} />
-          {isGuide ? 'Proposar una nova guia' : 'Afegir apunts a aquesta assignatura'}
-        </Link>
+        <div className="subject-header-actions">
+          <SubjectExportMenu key={subject.slug} subject={subject} catalog={catalog} />
+          <Link
+            to={`/colaborar?assignatura=${encodeURIComponent(subject.name)}`}
+            className="btn-primary"
+          >
+            <FilePlus2 size={16} />
+            {isGuide ? 'Proposar una nova guia' : 'Afegir apunts a aquesta assignatura'}
+          </Link>
+        </div>
       </header>
 
       <div
