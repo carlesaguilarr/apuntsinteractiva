@@ -7,14 +7,17 @@ import {
   ChevronRight,
   ChevronUp,
   Clock,
+  Download,
   ExternalLink,
   FileText,
   List,
+  Loader2,
   MessageSquarePlus,
   Printer,
 } from 'lucide-react'
 import { FolderTree } from '../components/FolderTree'
 import { useVault } from '../context/vaultStore'
+import { exportSingleNote } from '../services/exportService'
 import { indexSingleRawNote } from '../services/searchIndexService'
 import { fetchNoteContent, isSurvivalGuideSubject, slugify } from '../services/vaultService'
 import type { LoadedNote } from '../types/vault'
@@ -40,6 +43,7 @@ export function NoteReaderPage() {
   const [mobileTocOpenPath, setMobileTocOpenPath] = useState<string | null>(null)
   const [readProgress, setReadProgress] = useState(0)
   const [printingMode, setPrintingMode] = useState(false)
+  const [downloadingNote, setDownloadingNote] = useState(false)
   const [activeHeadingState, setActiveHeadingState] = useState<{
     path: string
     id: string
@@ -540,6 +544,28 @@ export function NoteReaderPage() {
                   <MessageSquarePlus size={14} />
                   Proposar modificació o millora
                 </Link>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ padding: '0.45rem 0.85rem', fontSize: '0.83rem' }}
+                  disabled={downloadingNote}
+                  onClick={() => {
+                    if (downloadingNote) return
+                    setDownloadingNote(true)
+                    void exportSingleNote(noteItem, catalog, loadedNote?.rawMarkdown).finally(
+                      () => setDownloadingNote(false),
+                    )
+                  }}
+                >
+                  {downloadingNote ? (
+                    <Loader2 size={14} className="spin" />
+                  ) : (
+                    <Download size={14} />
+                  )}
+                  {downloadingNote
+                    ? 'Descarregant…'
+                    : `Descarregar .${noteItem.extension || 'md'}`}
+                </button>
                 <a
                   href={noteItem.githubUrl}
                   target="_blank"

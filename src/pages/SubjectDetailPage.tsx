@@ -9,6 +9,7 @@ import {
   FolderOpen,
   Printer,
 } from 'lucide-react'
+import { SubjectExportMenu } from '../components/SubjectExportMenu'
 import { useVault } from '../context/vaultStore'
 import {
   formatCourseSemesterLabel,
@@ -203,13 +204,14 @@ export function SubjectDetailPage() {
           )}
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
+        <div className="subject-header-actions">
           {subject.allNotes.some((n) => n.extension === 'md') && (
             <Link to={`/imprimir/${subject.slug}`} className="btn-secondary">
               <Printer size={16} />
               {isGuide ? 'Imprimir / PDF guies' : 'Imprimir / PDF temari'}
             </Link>
           )}
+          <SubjectExportMenu key={subject.slug} subject={subject} catalog={catalog} />
           <Link
             to={`/colaborar?assignatura=${encodeURIComponent(subject.name)}`}
             className="btn-primary"
