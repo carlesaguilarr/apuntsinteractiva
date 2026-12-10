@@ -11,6 +11,7 @@ import {
   FileText,
   List,
   MessageSquarePlus,
+  Printer,
 } from 'lucide-react'
 import { FolderTree } from '../components/FolderTree'
 import { useVault } from '../context/vaultStore'
@@ -38,6 +39,7 @@ export function NoteReaderPage() {
   const [indexOpen, setIndexOpen] = useState(false)
   const [mobileTocOpenPath, setMobileTocOpenPath] = useState<string | null>(null)
   const [readProgress, setReadProgress] = useState(0)
+  const [printingMode, setPrintingMode] = useState(false)
   const [activeHeadingState, setActiveHeadingState] = useState<{
     path: string
     id: string
@@ -71,6 +73,25 @@ export function NoteReaderPage() {
       nextNote: idx >= 0 && idx < subject.allNotes.length - 1 ? subject.allNotes[idx + 1] : null,
     }
   }, [subject, noteItem])
+
+  // Restaura el tema/estat normal un cop tancat el diàleg d'impressió del navegador
+  useEffect(() => {
+    const onBeforePrint = () => setPrintingMode(true)
+    const onAfterPrint = () => setPrintingMode(false)
+    window.addEventListener('beforeprint', onBeforePrint)
+    window.addEventListener('afterprint', onAfterPrint)
+    return () => {
+      window.removeEventListener('beforeprint', onBeforePrint)
+      window.removeEventListener('afterprint', onAfterPrint)
+    }
+  }, [])
+
+  const handlePrintNote = useCallback(() => {
+    setPrintingMode(true)
+    window.setTimeout(() => {
+      window.print()
+    }, 180)
+  }, [])
 
   // Títol dinàmic de la pestanya
   useEffect(() => {
@@ -500,6 +521,17 @@ export function NoteReaderPage() {
               </div>
 
               <div className="article-actions-bar">
+                {noteItem.extension !== 'pdf' && loadedNote && (
+                  <button
+                    type="button"
+                    onClick={handlePrintNote}
+                    className="btn-secondary"
+                    style={{ padding: '0.45rem 0.85rem', fontSize: '0.83rem' }}
+                  >
+                    <Printer size={14} />
+                    Imprimir / PDF
+                  </button>
+                )}
                 <Link
                   to={`/colaborar?assignatura=${encodeURIComponent(noteItem.subjectName)}&apunt=${encodeURIComponent(noteItem.path)}`}
                   className="btn-secondary"
@@ -572,6 +604,8 @@ export function NoteReaderPage() {
                 <MarkdownRenderer
                   markdown={loadedNote.processedMarkdown}
                   headings={loadedNote.headings}
+                  forceTheme={printingMode ? 'light' : undefined}
+                  expandAllCallouts={printingMode}
                   onJumpToSection={(sectionId) => jumpToSection(sectionId, true)}
                 />
               </Suspense>

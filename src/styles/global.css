@@ -1513,6 +1513,11 @@ button {
   margin-bottom: 0;
 }
 
+.obsidian-callout-body .katex-display {
+  margin: 0.9rem 0;
+  padding: 0.35rem 0.25rem;
+}
+
 /* Right Table of Contents */
 .toc-panel {
   position: sticky;

@@ -7,6 +7,7 @@ import {
   FilePlus2,
   Folder,
   FolderOpen,
+  Printer,
 } from 'lucide-react'
 import { useVault } from '../context/vaultStore'
 import {
@@ -202,13 +203,21 @@ export function SubjectDetailPage() {
           )}
         </div>
 
-        <Link
-          to={`/colaborar?assignatura=${encodeURIComponent(subject.name)}`}
-          className="btn-primary"
-        >
-          <FilePlus2 size={16} />
-          {isGuide ? 'Proposar una nova guia' : 'Afegir apunts a aquesta assignatura'}
-        </Link>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
+          {subject.allNotes.some((n) => n.extension === 'md') && (
+            <Link to={`/imprimir/${subject.slug}`} className="btn-secondary">
+              <Printer size={16} />
+              {isGuide ? 'Imprimir / PDF guies' : 'Imprimir / PDF temari'}
+            </Link>
+          )}
+          <Link
+            to={`/colaborar?assignatura=${encodeURIComponent(subject.name)}`}
+            className="btn-primary"
+          >
+            <FilePlus2 size={16} />
+            {isGuide ? 'Proposar una nova guia' : 'Afegir apunts a aquesta assignatura'}
+          </Link>
+        </div>
       </header>
 
       <div

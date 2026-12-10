@@ -960,6 +960,80 @@ const CALLOUT_DEFAULT_TITLES: Record<string, string> = {
   tldr: 'Resum',
 }
 
+function preprocessObsidianDisplayMath(markdown: string): string {
+  const lines = markdown.split(/\r?\n/)
+  const out: string[] = []
+  let inCodeFence = false
+  let inMathBlock = false
+
+  const isBlankForPrefix = (candidate: string | undefined, bqBlank: string): boolean => {
+    if (candidate === undefined) return true
+    return candidate.trim() === bqBlank
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (/^(?:\s*>\s*)*\s*(```|~~~)/.test(line)) {
+      inCodeFence = !inCodeFence
+      out.push(line)
+      continue
+    }
+
+    if (inCodeFence) {
+      out.push(line)
+      continue
+    }
+
+    // Delimitador $$ sol en una línia (inici o final de bloc matemàtic multilínia)
+    const fenceMatch = line.match(/^((?:\s*>\s*)*)\s*\$\$\s*$/)
+    if (fenceMatch) {
+      const bqBlank = (fenceMatch[1] ?? '').trimEnd()
+      const linePrefix = bqBlank ? `${bqBlank} ` : ''
+
+      if (!inMathBlock) {
+        if (out.length > 0 && !isBlankForPrefix(out[out.length - 1], bqBlank)) {
+          out.push(bqBlank)
+        }
+        out.push(`${linePrefix}$$`)
+        inMathBlock = true
+      } else {
+        out.push(`${linePrefix}$$`)
+        inMathBlock = false
+        if (i + 1 < lines.length && !isBlankForPrefix(lines[i + 1], bqBlank)) {
+          out.push(bqBlank)
+        }
+      }
+      continue
+    }
+
+    // Fórmula de bloc en una sola línia: $$...$$ o > $$...$$ (convenció d'Obsidian)
+    if (!inMathBlock) {
+      const singleLineMatch = line.match(/^((?:\s*>\s*)*)\s*\$\$(.+?)\$\$\s*$/)
+      if (singleLineMatch) {
+        const bqBlank = (singleLineMatch[1] ?? '').trimEnd()
+        const formula = singleLineMatch[2].trim()
+        if (formula && !formula.includes('$$')) {
+          const linePrefix = bqBlank ? `${bqBlank} ` : ''
+          if (out.length > 0 && !isBlankForPrefix(out[out.length - 1], bqBlank)) {
+            out.push(bqBlank)
+          }
+          out.push(`${linePrefix}$$`)
+          out.push(`${linePrefix}${formula}`)
+          out.push(`${linePrefix}$$`)
+          if (i + 1 < lines.length && !isBlankForPrefix(lines[i + 1], bqBlank)) {
+            out.push(bqBlank)
+          }
+          continue
+        }
+      }
+    }
+
+    out.push(line)
+  }
+
+  return out.join('\n')
+}
+
 function preprocessObsidianCallouts(markdown: string): string {
   const lines = markdown.split(/\r?\n/)
   const out: string[] = []
@@ -1184,6 +1258,7 @@ export function preprocessObsidianMarkdown(
   })
 
   content = preprocessObsidianCallouts(content)
+  content = preprocessObsidianDisplayMath(content)
   return content
 }
 

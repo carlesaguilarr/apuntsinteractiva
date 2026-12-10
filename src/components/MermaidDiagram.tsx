@@ -4,6 +4,7 @@ import { useTheme } from '../context/themeStore'
 
 interface MermaidDiagramProps {
   code: string
+  forceTheme?: 'light' | 'dark'
   onExpand?: (svg: string, title: string) => void
 }
 
@@ -83,12 +84,13 @@ function getThemeVariables(theme: 'light' | 'dark') {
   }
 }
 
-export function MermaidDiagram({ code, onExpand }: MermaidDiagramProps) {
+export function MermaidDiagram({ code, forceTheme, onExpand }: MermaidDiagramProps) {
   const { theme } = useTheme()
+  const activeTheme = forceTheme ?? theme
   const rawId = useId()
   const [copied, setCopied] = useState(false)
   const trimmedCode = code.trim()
-  const renderKey = `${theme}:${trimmedCode}`
+  const renderKey = `${activeTheme}:${trimmedCode}`
   const [state, setState] = useState<MermaidRenderState | null>(null)
 
   useEffect(() => {
@@ -103,7 +105,7 @@ export function MermaidDiagram({ code, onExpand }: MermaidDiagramProps) {
         securityLevel: 'strict',
         suppressErrorRendering: true,
         theme: 'base',
-        themeVariables: getThemeVariables(theme),
+        themeVariables: getThemeVariables(activeTheme),
       })
 
       renderCounter += 1
@@ -138,7 +140,7 @@ export function MermaidDiagram({ code, onExpand }: MermaidDiagramProps) {
     return () => {
       cancelled = true
     }
-  }, [rawId, renderKey, theme, trimmedCode])
+  }, [activeTheme, rawId, renderKey, trimmedCode])
 
   const handleCopy = async () => {
     try {

@@ -9,6 +9,7 @@ import { CollaboratePage } from './pages/CollaboratePage'
 import { HomePage } from './pages/HomePage'
 import { NoteReaderPage } from './pages/NoteReaderPage'
 import { SubjectDetailPage } from './pages/SubjectDetailPage'
+import { SubjectPrintPage } from './pages/SubjectPrintPage'
 import { TicketsPage } from './pages/TicketsPage'
 import {
   cancelSmoothWheelScroll,
@@ -65,6 +66,7 @@ export function App() {
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/assignatura/:subjectSlug" element={<SubjectDetailPage />} />
+                <Route path="/imprimir/:subjectSlug" element={<SubjectPrintPage />} />
                 <Route path="/apunt/:noteSlug" element={<NoteReaderPage />} />
                 <Route path="/colaborar" element={<CollaboratePage />} />
                 <Route path="/seguiment" element={<TicketsPage />} />

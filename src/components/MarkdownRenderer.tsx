@@ -46,6 +46,9 @@ interface MarkdownRendererProps {
   markdown: string
   headings: MarkdownHeading[]
   onJumpToSection?: (sectionId: string) => void
+  forceTheme?: 'light' | 'dark'
+  expandAllCallouts?: boolean
+  idPrefix?: string
 }
 
 const LANGUAGE_LABELS: Record<string, string> = {
@@ -146,14 +149,17 @@ function CollapsibleCallout({
   type,
   title,
   defaultOpen,
+  forceOpen,
   children,
 }: {
   type: string
   title: string
   defaultOpen: boolean
+  forceOpen?: boolean
   children: ReactNode[]
 }) {
-  const [open, setOpen] = useState(defaultOpen)
+  const [open, setOpen] = useState(defaultOpen || Boolean(forceOpen))
+  const isOpen = Boolean(forceOpen) || open
   const tone = getCalloutTone(type)
 
   return (
@@ -161,7 +167,7 @@ function CollapsibleCallout({
       <button
         type="button"
         className="obsidian-callout-toggle"
-        aria-expanded={open}
+        aria-expanded={isOpen}
         onClick={() => setOpen((prev) => !prev)}
       >
         <span className="obsidian-callout-header">
@@ -170,11 +176,13 @@ function CollapsibleCallout({
         </span>
         <ChevronDown
           size={15}
-          className={`obsidian-callout-chevron ${open ? 'open' : ''}`}
+          className={`obsidian-callout-chevron ${isOpen ? 'open' : ''}`}
         />
       </button>
-      {open && children.length > 0 && (
-        <div className="obsidian-callout-body">{children}</div>
+      {children.length > 0 && (
+        <div className="obsidian-callout-body" hidden={!isOpen}>
+          {children}
+        </div>
       )}
     </aside>
   )
@@ -182,9 +190,11 @@ function CollapsibleCallout({
 
 function CodeBlock({
   children,
+  forceTheme,
   onExpandMermaid,
 }: {
   children: ReactNode
+  forceTheme?: 'light' | 'dark'
   onExpandMermaid: (svg: string, title: string) => void
 }) {
   const [copied, setCopied] = useState(false)
@@ -202,7 +212,13 @@ function CodeBlock({
   const rawCode = getTextContent(children).replace(/\n$/, '')
 
   if (langKey === 'mermaid') {
-    return <MermaidDiagram code={rawCode} onExpand={onExpandMermaid} />
+    return (
+      <MermaidDiagram
+        code={rawCode}
+        forceTheme={forceTheme}
+        onExpand={onExpandMermaid}
+      />
+    )
   }
 
   const displayLang = langKey
@@ -371,6 +387,9 @@ export function MarkdownRenderer({
   markdown,
   headings,
   onJumpToSection,
+  forceTheme,
+  expandAllCallouts = false,
+  idPrefix,
 }: MarkdownRendererProps) {
   const [lightboxMedia, setLightboxMedia] = useState<LightboxMedia | null>(null)
 
@@ -396,7 +415,8 @@ export function MarkdownRenderer({
   const resolveHeadingId = (rawId: string | undefined, children: ReactNode): string => {
     const candidate = rawId || slugify(getTextContent(children).trim()) || 'seccio'
     const matched = headings.find((h) => h.id === candidate)
-    return matched ? matched.id : candidate
+    const finalId = matched ? matched.id : candidate
+    return idPrefix ? `${idPrefix}-${finalId}` : finalId
   }
 
   return (
@@ -441,7 +461,18 @@ export function MarkdownRenderer({
               </ProseHeading>
             ),
             pre: ({ children }) => (
-              <CodeBlock onExpandMermaid={handleExpandMermaid}>{children}</CodeBlock>
+              <CodeBlock forceTheme={forceTheme} onExpandMermaid={handleExpandMermaid}>
+                {children}
+              </CodeBlock>
+            ),
+            details: ({ children, open, className, style }) => (
+              <details
+                open={expandAllCallouts ? true : open}
+                className={className}
+                style={style}
+              >
+                {children}
+              </details>
             ),
             img: ({ src, alt, className, style }) => (
               <MarkdownImage
@@ -564,6 +595,7 @@ export function MarkdownRenderer({
                       type={type}
                       title={title}
                       defaultOpen={fold === '+'}
+                      forceOpen={expandAllCallouts}
                     >
                       {restChildren}
                     </CollapsibleCallout>
