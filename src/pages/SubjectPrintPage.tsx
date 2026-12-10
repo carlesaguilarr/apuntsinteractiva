@@ -5,6 +5,7 @@ import { useVault } from '../context/vaultStore'
 import {
   fetchNoteContent,
   formatCourseSemesterLabel,
+  isReferencesFolderName,
   isSurvivalGuideSubject,
 } from '../services/vaultService'
 import type { LoadedNote, VaultNoteItem } from '../types/vault'
@@ -370,9 +371,21 @@ export function SubjectPrintPage() {
           {selectedNotes.map((note, idx) => {
             const loaded = loadedMap[note.path]
             const err = errorMap[note.path]
+            const currentTopFolder = note.folderSegments[0] ?? ''
+            const prevTopFolder = idx > 0 ? (selectedNotes[idx - 1].folderSegments[0] ?? '') : ''
+            const startsNewSubfolder = Boolean(currentTopFolder) && currentTopFolder !== prevTopFolder
 
             return (
               <section key={note.path} className="print-note-section">
+                {startsNewSubfolder && (
+                  <div className="print-folder-banner">
+                    <span className="print-folder-banner-kicker">
+                      {isReferencesFolderName(currentTopFolder) ? 'Annex' : 'Bloc / Carpeta'}
+                    </span>
+                    <span className="print-folder-banner-title">{currentTopFolder}</span>
+                  </div>
+                )}
+
                 <header className="print-note-header">
                   <div className="print-note-kicker">
                     {String(idx + 1).padStart(2, '0')} · {subject.name}

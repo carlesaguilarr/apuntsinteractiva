@@ -135,6 +135,40 @@ function sortNodesNaturally<T extends { name: string }>(items: T[]): T[] {
   )
 }
 
+export function isReferencesFolderName(folderName: string): boolean {
+  const normalized = normalizeMetaKey(folderName)
+  return (
+    normalized === 'referencias' ||
+    normalized === 'referencies' ||
+    normalized === 'referencia'
+  )
+}
+
+function sortSubfoldersNaturally(subfolders: VaultFolderNode[]): VaultFolderNode[] {
+  return [...subfolders].sort((a, b) => {
+    const aIsRef = isReferencesFolderName(a.name) ? 1 : 0
+    const bIsRef = isReferencesFolderName(b.name) ? 1 : 0
+    if (aIsRef !== bIsRef) return aIsRef - bIsRef
+    return a.name.localeCompare(b.name, 'ca', { numeric: true, sensitivity: 'base' })
+  })
+}
+
+export function flattenFolderNotes(folder: VaultFolderNode): VaultNoteItem[] {
+  const ordered: VaultNoteItem[] = []
+
+  const visit = (node: VaultFolderNode) => {
+    for (const note of node.notes) {
+      ordered.push(note)
+    }
+    for (const sub of node.subfolders) {
+      visit(sub)
+    }
+  }
+
+  visit(folder)
+  return ordered
+}
+
 function buildFolderTree(
   subjectName: string,
   subjectPath: string,
@@ -175,7 +209,7 @@ function buildFolderTree(
 
   const finalize = (folder: VaultFolderNode): number => {
     folder.notes = sortNodesNaturally(folder.notes)
-    folder.subfolders = sortNodesNaturally(folder.subfolders)
+    folder.subfolders = sortSubfoldersNaturally(folder.subfolders)
     let count = folder.notes.length
     for (const sub of folder.subfolders) {
       count += finalize(sub)
@@ -615,7 +649,9 @@ export function buildCatalogFromTree(
   let academicIndex = 0
   let guideIndex = 0
   const subjects: VaultSubject[] = sortedSubjectNames.map((name) => {
-    const notes = sortNodesNaturally(subjectMap.get(name) ?? [])
+    const rawNotes = subjectMap.get(name) ?? []
+    const rootFolder = buildFolderTree(name, name, rawNotes)
+    const notes = flattenFolderNotes(rootFolder)
     const meta = metaBySubject[name]
     const isGuide = isSurvivalGuideMeta(meta)
     const romanNumeral = isGuide
@@ -629,7 +665,7 @@ export function buildCatalogFromTree(
       path: name,
       totalNotes: notes.length,
       draftNotes: notes.filter((n) => n.isDraft).length,
-      rootFolder: buildFolderTree(name, name, notes),
+      rootFolder,
       allNotes: notes,
       meta,
     }

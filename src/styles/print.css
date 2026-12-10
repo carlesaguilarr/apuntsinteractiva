@@ -264,6 +264,37 @@
   border-bottom: 1.5px solid var(--border-strong);
 }
 
+.print-folder-banner {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.85rem;
+  margin-bottom: 1.1rem;
+  padding: 0.55rem 0.9rem;
+  background-color: var(--bg-callout);
+  border: 1px solid var(--border-hairline);
+  border-left: 3px solid var(--accent-brass);
+  border-radius: var(--radius-xs);
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.print-folder-banner-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent-brass);
+}
+
+.print-folder-banner-title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--text-ink);
+}
+
 .print-note-kicker {
   font-family: var(--font-mono);
   font-size: 0.7rem;
@@ -597,6 +628,7 @@
 
   /* Preserve subtle editorial fills, callout accents and highlights in PDF */
   .obsidian-callout,
+  .print-folder-banner,
   .editorial-prose mark.obsidian-mark,
   .editorial-prose th,
   .editorial-prose code,
